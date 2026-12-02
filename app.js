@@ -258,17 +258,31 @@ function openSignIn() {
   const sh = openModal(`
     <div class="head"><div><h2>Jaimi or Kory?</h2><p class="help">Sign in to add events and import schedules.</p></div>
       <button class="btn icon ghost" data-close aria-label="Close">✕</button></div>
-    <form id="linkForm"><label class="f">Your email (Yahoo, iCloud, any email)</label>
-      <div class="two"><input class="in" id="linkEmail" type="email" required placeholder="you@yahoo.com" autocomplete="email"><button class="btn primary">Email me a link</button></div></form>
+    <form id="pwForm"><label class="f" for="pwEmail">Email</label>
+      <input class="in" id="pwEmail" type="email" required placeholder="you@yahoo.com" autocomplete="username">
+      <label class="f" for="pwPass">Password <span class="muted">(first time? make one up, at least 6 characters)</span></label>
+      <input class="in" id="pwPass" type="password" required minlength="6" autocomplete="current-password">
+      <p class="bad help" id="pwErr"></p>
+      <div class="actions"><button class="btn primary big">Sign in</button></div>
+      <p class="help"><a href="#" id="pwForgot">Forgot password?</a></p></form>
     <div class="actions stack"><button class="btn" id="gsi2">Or sign in with Google</button></div>
     <p class="help">Everyone else: you can already see everything here${S.relative ? ' and add family events with + Add' : ''}.</p>`);
   $('[data-close]', sh).onclick = closeModal;
   $('#gsi2').onclick = () => { closeModal(); cloud.signIn().catch((e) => toast(e.message, 6000)); };
-  $('#linkForm', sh).onsubmit = async (e) => {
+  const pwMsg = (e) => ({ 'auth/invalid-email': 'That email doesn’t look right.', 'auth/weak-password': 'Make the password at least 6 characters.',
+    'auth/too-many-requests': 'Too many tries. Wait a minute and try again.', 'auth/network-request-failed': 'No internet connection.' }[e.code] || e.message);
+  $('#pwForm', sh).onsubmit = async (e) => {
     e.preventDefault();
-    const email = $('#linkEmail', sh).value.trim().toLowerCase();
-    try { await cloud.sendLink(email); $('#linkForm', sh).innerHTML = `<p class="help">Sent to <b>${esc(email)}</b>. Open that email on this phone and tap the link to finish signing in.</p>`; }
-    catch (er) { toast(er.code === 'auth/operation-not-allowed' ? 'Email sign-in isn’t switched on yet.' : er.message, 6000); }
+    const btn = $('#pwForm button', sh); btn.disabled = true; $('#pwErr', sh).textContent = '';
+    try { await cloud.passwordSignIn($('#pwEmail', sh).value.trim().toLowerCase(), $('#pwPass', sh).value); closeModal(); }
+    catch (er) { btn.disabled = false; $('#pwErr', sh).textContent = pwMsg(er); }
+  };
+  $('#pwForgot', sh).onclick = async (e) => {
+    e.preventDefault();
+    const email = $('#pwEmail', sh).value.trim().toLowerCase();
+    if (!email) { $('#pwErr', sh).textContent = 'Type your email first, then tap “Forgot password?”.'; return; }
+    try { await cloud.resetPassword(email); $('#pwErr', sh).textContent = ''; toast('Sent a reset email to ' + email + '. Check Spam if it’s not in your inbox.', 7000); }
+    catch (er) { $('#pwErr', sh).textContent = pwMsg(er); }
   };
 }
 
