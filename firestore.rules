@@ -1,13 +1,13 @@
 rules_version = '2';
 // Family Calendar security rules.
 // - The owner and anyone in a space's `editors` list can change everything.
-// - Only verified emails count (Google and email-link sign-in are verified; a typed-in password account is not).
+// - Sign-in is Google or email + password (anonymous kitchen displays have no email, so they never count as editors).
 // - Anyone holding the space's secret id (the family link) can read shared events
 //   and add events to the "Family & Friends" calendar.
 // - Private events (Family calendar, or marked "only us") are readable by editors only.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function me() { return request.auth != null && request.auth.token.get('email_verified', false) == true ? request.auth.token.email.lower() : ''; }
+    function me() { return request.auth != null ? request.auth.token.get('email', '').lower() : ''; }
     function isOwner() { return me() in ['__OWNER_EMAIL__']; }
     function isEditor(space) {
       return isOwner() || (request.auth != null && me() in get(/databases/$(database)/documents/spaces/$(space)).data.editors);
