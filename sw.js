@@ -4,7 +4,7 @@
 //   after a moment and refresh it in the background.
 // - Firestore keeps its own offline copy of the events.
 const V = 48;
-const CACHE = 'family-calendar-v' + V;
+const CACHE = 'grahovac-calendar-v' + V;
 const LIBFILES = ['crypto', 'ics', 'schedule-text', 'tz', 'mail-filter', 'cloud', 'events', 'chores', 'icons', 'trip'].map((f) => `lib/${f}.js?v=${V}`);
 const SHELL = ['./', 'index.html', `style.css?v=${V}`, `app.js?v=${V}`, ...LIBFILES, 'manifest.webmanifest', 'icon.png', 'icon-192.png'];
 const FB = '10.12.2';
@@ -16,7 +16,7 @@ self.addEventListener('install', (e) => {
     .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('grahovac-calendar-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 const LIBS = /^(www\.gstatic\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net)$/;
