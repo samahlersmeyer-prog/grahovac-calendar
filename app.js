@@ -25,8 +25,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = {
-  get(k) { try { return localStorage.getItem('fc:' + k); } catch { return null; } },
-  set(k, v) { try { v == null ? localStorage.removeItem('fc:' + k) : localStorage.setItem('fc:' + k, v); } catch {} },
+  get(k) { try { return localStorage.getItem('gc:' + k); } catch { return null; } },
+  set(k, v) { try { v == null ? localStorage.removeItem('gc:' + k) : localStorage.setItem('gc:' + k, v); } catch {} },
 };
 const b64utf8 = (s) => btoa(unescape(encodeURIComponent(s)));
 const unb64utf8 = (s) => decodeURIComponent(escape(atob(s.replace(/\s/g, ''))));
