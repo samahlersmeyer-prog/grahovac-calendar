@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Family Calendar</title>
+  <meta name="theme-color" content="#14213d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Calendar">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='10' width='52' height='48' rx='10' fill='%2314213d'/%3E%3Crect x='6' y='10' width='52' height='14' rx='7' fill='%23e63946'/%3E%3Ctext x='32' y='51' font-family='Arial' font-weight='700' font-size='24' fill='white' text-anchor='middle'%3E31%3C/text%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="style.css?v=48">
+  <!-- Start fetching everything at once instead of one file after another -->
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="modulepreload" href="app.js?v=48">
+  <link rel="modulepreload" href="lib/cloud.js?v=48">
+  <link rel="modulepreload" href="lib/crypto.js?v=48">
+  <link rel="modulepreload" href="lib/events.js?v=48">
+  <link rel="modulepreload" href="lib/tz.js?v=48">
+  <link rel="modulepreload" href="lib/ics.js?v=48">
+  <link rel="modulepreload" href="lib/schedule-text.js?v=48">
+  <link rel="modulepreload" href="lib/mail-filter.js?v=48">
+  <link rel="modulepreload" href="lib/icons.js?v=48">
+  <link rel="modulepreload" href="lib/trip.js?v=48">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
+</head>
+<body>
+  <div id="app"><div class="center muted">Loading…</div></div>
+  <div id="modal" class="modal hidden"><div class="sheet" id="sheet"></div></div>
+  <div id="drop" class="drop hidden"><div>Drop invites, PDFs, flyers or photos to import</div></div>
+  <div id="toast" class="toast hidden"></div>
+  <script type="module" src="app.js?v=48"></script>
+</body>
+</html>
