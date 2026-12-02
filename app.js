@@ -17,7 +17,7 @@ const OWNER_HASH = '9aca6ab7e5edeedbce9a6d6673fdd24a501c75e13db0faaf95b33de8744d
 const isOwnerEmail = async (email) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(email || '').toLowerCase())))].map((b) => b.toString(16).padStart(2, '0')).join('') === OWNER_HASH;
 const isShared = (c) => c.shared ?? c.id !== 'family';
 // Google OAuth Client ID for Gmail scanning (not a secret).
-const GOOGLE_CLIENT_ID = '854962669636-0i9dhtsofh30onsch64boiqmj804uhf3.apps.googleusercontent.com';
+const GOOGLE_CLIENT_ID = ''; // Gmail scanning is off in this copy (it needs its own Google setup)
 const googleClientId = () => GOOGLE_CLIENT_ID;
 
 /* ---------- small helpers ---------- */
@@ -605,7 +605,7 @@ function syncLine() {
 
 function welcomeBanner() {
   if (S.relative && !store.get('welcomedRel')) return `<div class="welcome"><div><b>Welcome! 👋</b> Tap any event for directions. Want practices too? Tap <b>Practices</b>.${canFamilyAdd() ? ' <b>+ Add</b> puts your own event on the calendar.' : ''}</div><button class="btn icon ghost" id="welcomeX" aria-label="Got it">✕</button></div>`;
-  if (!S.relative && isEditor() && !store.get('welcomedEd')) return `<div class="welcome"><div><b>You’re an editor.</b> <b>+ Add</b> types, pastes, imports or scans your email. Relatives don’t see 🔒 events or practices.</div><button class="btn icon ghost" id="welcomeX" aria-label="Got it">✕</button></div>`;
+  if (!S.relative && isEditor() && !store.get('welcomedEd')) return `<div class="welcome"><div><b>You’re an editor.</b> <b>+ Add</b> types, pastes or imports schedules (PDFs, screenshots, calendar files). Relatives don’t see 🔒 events or practices.</div><button class="btn icon ghost" id="welcomeX" aria-label="Got it">✕</button></div>`;
   return '';
 }
 
@@ -657,7 +657,7 @@ function renderList() {
   const days = Object.keys(idx).sort().slice(0, 90);
   const nu = nextUp();
   if (!days.length) {
-    view.innerHTML = `<div class="empty"><p><b>Nothing coming up.</b></p><p>${isEditor() ? 'Tap + Add to type an event, import a schedule or scan your email.' : 'Check back soon.'}</p></div>`;
+    view.innerHTML = `<div class="empty"><p><b>Nothing coming up.</b></p><p>${isEditor() ? 'Tap + Add to type an event, paste a schedule, or import a PDF or screenshot.' : 'Check back soon.'}</p></div>`;
     return;
   }
   let lastWeek = '';
@@ -1044,7 +1044,7 @@ function openEdit(e, day) {
       <div class="sources"><span class="help">Or fill it in from</span>
         <label class="btn srcbtn"><input type="file" id="smartFile" accept=".ics,.ical,.pdf,image/*,text/calendar" hidden>${ICON.file}File or photo</label>
         <button type="button" class="btn srcbtn" id="pasteBtn">${ICON.paste}Paste</button>
-        <button type="button" class="btn srcbtn" id="emailBtn">${ICON.mail}Email</button>
+        ${googleClientId() ? `<button type="button" class="btn srcbtn" id="emailBtn">${ICON.mail}Email</button>` : ''}
       </div>
       <div id="pasteBox" class="hidden"><textarea class="in" id="pasteText" style="min-height:90px;margin-top:8px" placeholder="Paste the email or message here"></textarea>
         <div class="actions" style="margin-top:6px"><button type="button" class="btn primary" id="pasteGo">Fill it in</button></div></div>
@@ -1099,7 +1099,7 @@ function openEdit(e, day) {
       $('#pasteBox').classList.remove('hidden'); $('#pasteText').focus();
     };
     $('#pasteGo').onclick = () => fromPaste($('#pasteText').value);
-    $('#emailBtn').onclick = () => openImport(null, 'email');
+    if ($('#emailBtn')) $('#emailBtn').onclick = () => openImport(null, 'email');
     $('#bulkImport').onclick = (ev) => { ev.preventDefault(); openImport(); };
     // a picture pasted into the box (long-press → Paste) gets read too
     $('#pasteText').addEventListener('paste', (ev) => { const img = pastedImage(ev); if (img) { ev.preventDefault(); $('#pasteBox').classList.add('hidden'); smartFill(img, f, pending, showNew); } });
@@ -1419,7 +1419,7 @@ function openImport(files, tab = 'file') {
   const sh = openModal(`
     <div class="head"><div><h2>Import events</h2><p class="help">Invites, schedule PDFs, flyers, photos and screenshots — or text copied from an email or team website.</p></div>
       <button class="btn icon ghost" data-close aria-label="Close">✕</button></div>
-    <div class="seg"><button data-tab="file">File</button><button data-tab="text">Paste text</button><button data-tab="email">Email</button></div>
+    <div class="seg"><button data-tab="file">File</button><button data-tab="text">Paste text</button>${googleClientId() ? '<button data-tab="email">Email</button>' : ''}</div>
     <div data-pane="file"><label class="dropzone"><input type="file" id="files" accept=".ics,.ical,.ifb,.pdf,text/calendar,application/pdf,image/*" multiple hidden>
       <b>Tap to choose files or take a photo</b><br>Calendar invites, schedule PDFs, flyers, screenshots, or a photo of a printed calendar</label>
       <button type="button" class="btn" id="pasteShot" style="width:100%;margin-top:8px">📋 Paste a copied screenshot</button></div>
