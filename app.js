@@ -12,9 +12,10 @@ import { leaveBy, weatherFor, isOutdoor } from './lib/trip.js?v=48';
 /* ---------- config ---------- */
 const CONFIG = { owner: 'samahlersmeyer-prog', repo: 'grahovac-calendar', branch: 'main' };
 const RAW = `https://raw.githubusercontent.com/${CONFIG.owner}/${CONFIG.repo}/${CONFIG.branch}/`;
-// The owner's email, hashed (SHA-256, lowercase) so it isn't readable in this public repo.
-const OWNER_HASH = '9aca6ab7e5edeedbce9a6d6673fdd24a501c75e13db0faaf95b33de8744dba44';
-const isOwnerEmail = async (email) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(email || '').toLowerCase())))].map((b) => b.toString(16).padStart(2, '0')).join('') === OWNER_HASH;
+// The owners' emails (Yahoo + Gmail), hashed (SHA-256, lowercase) so it isn't readable in this public repo.
+const OWNER_HASHES = ['9aca6ab7e5edeedbce9a6d6673fdd24a501c75e13db0faaf95b33de8744dba44', '211bf30fc422c0c9579105df695cd3e60ace3dbc884d8984fa80e55a034ef453'];
+const sha = async (email) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(email || '').toLowerCase())))].map((b) => b.toString(16).padStart(2, '0')).join('');
+const isOwnerEmail = async (email) => OWNER_HASHES.includes(await sha(email));
 const isShared = (c) => c.shared ?? c.id !== 'family';
 // Google OAuth Client ID for Gmail scanning (not a secret).
 const GOOGLE_CLIENT_ID = ''; // Gmail scanning is off in this copy (it needs its own Google setup)
