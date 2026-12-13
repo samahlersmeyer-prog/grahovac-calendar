@@ -432,3 +432,9 @@ button, .btn, summary { -webkit-tap-highlight-color: transparent; touch-action: 
 @keyframes fadein { from { opacity: 0; } }
 @keyframes sheetup { from { transform: translateY(40px); opacity: 0; } }
 @media (min-width: 640px) { @media (prefers-reduced-motion: no-preference) { .modal:not(.hidden) .sheet { animation-name: fadein; } } }
+
+.rwrow { display: grid; grid-template-columns: minmax(60px, auto) 72px 1fr; gap: 8px; align-items: center; margin-bottom: 8px; }
+.rwrow .in { margin: 0; }
+.pop { animation: pop var(--dur-micro) var(--ease-spring); }
+@keyframes pop { 50% { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .pop { animation: none; } }
