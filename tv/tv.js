@@ -4,7 +4,8 @@
 // To include the Family calendar and 🔒 events (matching Alexa), tap the 🔒 line: the screen shows a code
 // that Jaimi or Kory type in Settings on their phone. No Google sign-in needed on the Echo.
 import { initCloud } from '../lib/cloud.js?v=48';
-import { itemDone, dueToday, choreIconImg, autoMode, tickItem, starsThisWeek } from '../lib/chores.js?v=48';
+import { itemDone, dueToday, choreIconImg, autoMode, tickItem, starsThisWeek } from '../lib/chores.js?v=49';
+
 import { decryptJSON } from '../lib/crypto.js?v=48';
 import { expandAll, countdowns, kindOf, KIDS, kidColor, calKid, titleKid } from '../lib/events.js?v=48';
 import { weatherFor, isOutdoor, leaveBy } from '../lib/trip.js?v=48';
@@ -25,7 +26,7 @@ const store = {
 };
 const app = $('#app');
 
-const S = { photos: [], space: null, user: null, editor: false, display: false, pairCode: '', cal: null, events: [], feeds: [], rides: {}, items: [], updated: 0, online: navigator.onLine };
+const S = { view: 'today', kid: '', pop: '', photos: [], space: null, user: null, editor: false, display: false, pairCode: '', cal: null, events: [], feeds: [], rides: {}, items: [], updated: 0, online: navigator.onLine };
 let cloud, unsubs = [];
 
 /* ---------- formatting ---------- */
@@ -60,6 +61,7 @@ function eventsByDay(from, to) {
   const practices = S.editor || S.display || new URLSearchParams(location.search).get('practices') !== '0';
   for (const e of expandAll(S.events, S.feeds)) {
     if (!practices && kindOf(e) === 'practice') continue;
+    if (S.kid && kidOf(e) !== S.kid) continue;
     const sd = e.start.slice(0, 10);
     if (e.allDay) {
       const end = e.end && e.end > e.start ? e.end.slice(0, 10) : addDays(sd, 1);
@@ -124,19 +126,19 @@ function listMode() {
 }
 const daily = (l) => S.items.filter((i) => i.list === l && dueToday(i));
 function listsCol() {
-  if (innerWidth < 900 || innerWidth <= innerHeight) return '';
+  if (innerWidth < 900 || innerWidth <= innerHeight || S.view === 'meals') return '';
   const hasAM = daily('am').length > 0, hasChores = daily('todo').length > 0;
   const mode = hasAM && hasChores ? listMode() : hasAM ? 'am' : 'todo';
   const open = S.items.filter((i) => !itemDone(i) && (i.list === 'shop' || (i.list === mode && dueToday(i))));
   const chores = open.filter((i) => i.list === mode), shop = open.filter((i) => i.list === 'shop');
   const doneToday = daily(mode).filter((i) => itemDone(i) && i.doneOn === todayWall());
   if (!chores.length && !shop.length && !doneToday.length && !(hasAM && hasChores)) return '';
-  const row = (i, done) => `<div class="item ${done ? 'done' : ''}" data-item="${esc(i.id)}"><span class="box">${done ? '✓' : ''}</span><span class="txt">${i.who ? `<b>${esc(i.who)}:</b> ` : ''}${i.list === 'todo' ? choreIconImg(i.text, '../') : ''}${esc(i.text)}</span></div>`;
+  const row = (i, done) => `<div class="item ${done ? 'done' : ''} ${S.pop === i.id ? 'pop' : ''}" data-item="${esc(i.id)}"><span class="box">${done ? '✓' : ''}</span><span class="txt">${i.who ? `<b>${esc(i.who)}:</b> ` : ''}${i.list === 'todo' ? choreIconImg(i.text, '../') : ''}${esc(i.text)}</span></div>`;
   // Chores grouped by kid: one card each, with a tap-to-check chip per chore.
   const kidOrder = [...(S.cal.kids || KIDS), 'Mom', 'Dad'];
   const allChores = [...chores, ...doneToday];
   const whos = [...new Set(allChores.map((i) => i.who || ''))].sort((a, b) => (a === '') - (b === '') || kidOrder.indexOf(a) - kidOrder.indexOf(b));
-  const chip = (i) => { const done = itemDone(i); return `<span class="chore ${done ? 'done' : ''}" data-item="${esc(i.id)}" title="${esc(i.text)}">${choreIconImg(i.text, '../')}<span class="cw">${esc(i.text)}</span>${done ? '<b class="ck">✓</b>' : ''}</span>`; };
+  const chip = (i) => { const done = itemDone(i); return `<span class="chore ${done ? 'done' : ''} ${S.pop === i.id ? 'pop' : ''}" data-item="${esc(i.id)}" title="${esc(i.text)}">${choreIconImg(i.text, '../')}<span class="cw">${esc(i.text)}</span>${done ? '<b class="ck">✓</b>' : ''}</span>`; };
   // One row per kid: name, then a button per chore with its emoji and name.
   const kidCard = (w) => { const mine = allChores.filter((i) => (i.who || '') === w).sort((a, b) => (a.at || 0) - (b.at || 0));
     const left = mine.filter((i) => !itemDone(i)).length;
@@ -147,14 +149,27 @@ function listsCol() {
     ${shop.length ? `<h2>Groceries</h2><div class="list">${shop.map((i) => row(i)).join('')}</div>` : ''}
   </div>`;
 }
-// Stars this week: one per thing checked off, reset on Sunday.
-function stars(w) { const n = starsThisWeek(S.items, w); return n ? `<span class="stars">${emo('2b50')}${n}</span>` : ''; }
+// Stars this week: one per thing checked off, reset on Sunday. With a reward set in the app, shows progress toward it.
+const rewardOf = (w) => { const r = (S.cal.rewards || {})[w]; return r && +r.goal > 0 ? { goal: +r.goal, prize: String(r.prize || '') } : null; };
+function stars(w) {
+  const n = starsThisWeek(S.items, w), r = rewardOf(w);
+  if (!r) return n ? `<span class="stars">${emo('2b50')}${n}</span>` : '';
+  const pct = Math.min(100, Math.round((n / r.goal) * 100));
+  return `<span class="stars goal ${n >= r.goal ? 'won' : ''}" title="${esc(r.prize)}">${emo(n >= r.goal ? '1f3c6' : '2b50')}${Math.min(n, r.goal)}/${r.goal}<i class="pbar"><i style="width:${pct}%"></i></i>${r.prize ? `<em>${esc(r.prize)}</em>` : ''}</span>`;
+}
 async function tick(id) {
   const i = S.items.find((x) => x.id === id);
   if (!i) return;
   const done = !itemDone(i);
   const up = tickItem(i, done);
-  S.items = S.items.map((x) => (x.id === id ? up : x)); paint();
+  const w = i.who, before = w ? starsThisWeek(S.items, w) : 0;
+  S.items = S.items.map((x) => (x.id === id ? up : x));
+  if (done) { S.pop = id; setTimeout(() => { if (S.pop === id) S.pop = ''; }, 500); }
+  const r = w && rewardOf(w), after = w ? starsThisWeek(S.items, w) : 0;
+  if (done && r && before < r.goal && after >= r.goal && store.get('won:' + w + addDays(todayWall(), -dow(todayWall()))) !== '1') {
+    store.set('won:' + w + addDays(todayWall(), -dow(todayWall())), '1'); celebrate(r.prize ? `${w} did it! Reward: ${r.prize}` : `${w} hit this week’s goal!`);
+  }
+  paint();
   try { await cloud.putItem(S.space, up); } catch {}
 }
 
@@ -275,8 +290,61 @@ function nextUp(idx, now) {
   return '';
 }
 
+/* ---------- Week and Meals views ---------- */
+function weekView(idx, today, now) {
+  const cols = [];
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(today, i), evs = idx[d] || [], wx = (S.wx || []).find((x) => x.day === d);
+    const [, icon] = wx ? WX_CODES.find(([cs]) => cs.includes(wx.code)) || [0, '🌡️'] : [0, ''];
+    const chip = (e) => {
+      const c = calOf(e.cal), k = kidOf(e), col = k ? kidColor(k, kidsOf()) : c.color;
+      const end = e.end && e.end.slice(0, 10) === e.start.slice(0, 10) ? e.end : addMinutes(e.start, 60);
+      const past = !e.allDay && end <= now;
+      return `<div class="wchip ${e.allDay ? 'allday' : ''} ${past ? 'past' : ''}" style="--k:${esc(col)}">${e.allDay ? '' : `<b>${esc(shortTime(e.start))}</b>`}<span>${esc(e.title)}</span></div>`;
+    };
+    cols.push(`<section class="wday ${i === 0 ? 'today' : ''}">
+      <h3><span class="dn">${i === 0 ? 'Today' : WEEKDAYS[dow(d)].slice(0, 3)}</span><span class="dd">${+d.slice(8)}</span>${wx ? `<span class="dw">${icon} ${wx.hi}°</span>` : ''}</h3>
+      <div class="wlist">${evs.length ? evs.map(chip).join('') : '<div class="wnone">Free</div>'}</div>
+      ${dinner(d) ? `<div class="wmeal">${emo('1f37d')}${esc(dinner(d))}</div>` : ''}
+    </section>`);
+  }
+  return `<div class="week">${cols.join('')}</div>`;
+}
+function mealsView(today) {
+  const shop = S.items.filter((i) => i.list === 'shop');
+  const open = shop.filter((i) => !itemDone(i)), got = shop.filter((i) => itemDone(i)).slice(0, 6);
+  const days = [...Array(7)].map((_, n) => { const d = addDays(today, n), m = dinner(d);
+    return `<div class="mday ${n === 0 ? 'tonight' : ''}"><span class="mdn">${n === 0 ? 'Tonight' : n === 1 ? 'Tomorrow' : WEEKDAYS[dow(d)]}</span><span class="mtx ${m ? '' : 'muted'}">${m ? esc(m) : 'Not planned'}</span></div>`; }).join('');
+  const any = S.items.some((i) => i.list === 'meal' && i.date >= today);
+  return `<div class="meals">
+    <div class="col"><h2><b>Dinners</b> this week</h2>${any ? `<div class="mlist">${days}</div>` : `<div class="empty">No dinners planned yet.<br><small>In the app: Lists → 🍽️ Meals</small></div>`}</div>
+    <div class="col lists"><h2><b>Groceries</b>${open.length ? ` · ${open.length}` : ''}</h2>
+      ${open.length || got.length ? `<div class="list glist">${open.map((i) => `<div class="item big ${S.pop === i.id ? 'pop' : ''}" data-item="${esc(i.id)}"><span class="box"></span><span class="txt">${esc(i.text)}</span></div>`).join('')}${got.map((i) => `<div class="item big done" data-item="${esc(i.id)}"><span class="box">✓</span><span class="txt">${esc(i.text)}</span></div>`).join('')}</div>`
+        : `<div class="empty">The list is empty.<br><small>Add groceries in the app: Lists → 🛒</small></div>`}
+    </div></div>`;
+}
+function tabBar() {
+  const kids = kidsOf();
+  const tab = (v, icon, label) => `<button class="tab ${S.view === v ? 'on' : ''}" data-view="${v}" aria-pressed="${S.view === v}">${emo(icon)}${label}</button>`;
+  const bub = (k) => `<button class="kid ${S.kid === k ? 'on' : ''}" data-kid="${esc(k)}" aria-pressed="${S.kid === k}" style="--k:${esc(kidColor(k, kids))}" aria-label="Only ${esc(k)}">${esc(k[0])}</button>`;
+  return `<nav class="tabs">${tab('today', '1f4c5', 'Today')}${tab('week', '1f5d3', 'Week')}${tab('meals', '1f37d', 'Meals')}</nav>
+    ${S.view !== 'meals' && kids.length ? `<div class="kids">${kids.map(bub).join('')}${S.kid ? `<button class="kid all" data-kid="">All</button>` : ''}</div>` : ''}`;
+}
+
+/* A big moment (a kid hits their weekly reward): confetti and a banner. Rare on purpose. */
+function celebrate(msg) {
+  const el = document.createElement('div'); el.className = 'party';
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const colors = ['#e63946', '#f4a261', '#2a9d8f', '#457b9d', '#e9c46a', '#8338ec'];
+  el.innerHTML = `<div class="pmsg">${emo('1f389')}${esc(msg)}</div>` + (reduce ? '' : [...Array(60)].map((_, i) =>
+    `<i style="left:${Math.random() * 100}%;background:${colors[i % 6]};--dx:${(Math.random() * 2 - 1) * 12}rem;--r:${Math.random() * 720}deg;animation-delay:${Math.random() * 300}ms"></i>`).join(''));
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
 function paint() {
   if (!S.cal) return;
+  if ((S.view !== 'today' || S.kid) && Date.now() - lastTouch > 3 * 60e3) { S.view = 'today'; S.kid = ''; }
   const nowWall = utcToWall(new Date());
   const today = nowWall.slice(0, 10);
   const idx = eventsByDay(today, addDays(today, UPCOMING_DAYS));
@@ -304,14 +372,14 @@ function paint() {
   }
 
   app.innerHTML = `
-  <div id="screen" class="${listsCol() ? 'withlists' : ''}">
+  <div id="screen" class="v-${S.view} ${S.view === 'today' && listsCol() ? 'withlists' : ''}">
     <header>
       <div class="clock">${t.hm}<small>${t.ap}</small></div>
       <div class="date">${WEEKDAYS[dow(today)]}, ${MONTHS[+today.slice(5, 7) - 1].slice(0, 3)} ${+today.slice(8)}<span>${greeting}</span></div>
       ${weatherBox(today)}
       ${nextUp(idx, nowWall)}
     </header>
-    <div class="cols">
+    ${S.view === 'week' ? weekView(idx, today, nowWall) : S.view === 'meals' ? mealsView(today) : `    <div class="cols">
       <div class="col">
         <h2><b>Today</b></h2>
         <div class="list" id="today">
@@ -326,13 +394,13 @@ function paint() {
         <div class="list" id="upcoming">${upcoming.join('')}</div>
       </div>
       ${listsCol()}
-    </div>
+    </div>`}
     <footer>
-      ${seasonTrim(today)}
-      ${S.online ? '' : '<span class="off">Offline — showing the last update</span>'}
+      ${tabBar()}
       <span class="sp"></span>
-      ${S.editor || S.display ? '' : `<a href="#" id="signin" class="signin">🔒 Some events are hidden — tap here to show everything</a>`}
-      <a href="../../pixel-wall/display/?from=cal">Pixel Wall</a>
+      ${S.online ? '' : '<span class="off">Offline · showing the last update</span>'}
+      ${S.editor || S.display ? '' : `<a href="#" id="signin" class="signin">🔒 Show private events</a>`}
+      ${seasonTrim(today)}
     </footer>
     ${S.pairCode ? `<div class="pair"><div class="card">
       <h1>Show private events</h1>
@@ -343,6 +411,8 @@ function paint() {
     </div></div>` : ''}
   </div>`;
   document.querySelectorAll('[data-item]').forEach((el) => (el.onclick = (ev) => { ev.stopPropagation(); tick(el.dataset.item); }));
+  document.querySelectorAll('[data-view]').forEach((el) => (el.onclick = (ev) => { ev.stopPropagation(); if (S.view === el.dataset.view) return; S.view = el.dataset.view; swap(); }));
+  document.querySelectorAll('[data-kid]').forEach((el) => (el.onclick = (ev) => { ev.stopPropagation(); S.kid = S.kid === el.dataset.kid ? '' : el.dataset.kid; swap(); }));
   document.querySelectorAll('[data-mode]').forEach((el) => (el.onclick = (ev) => { ev.stopPropagation(); S.modePick = { mode: el.dataset.mode, until: Date.now() + 2 * 3600 * 1000 }; paint(); }));
   const si = $('#signin');
   if (si) si.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); startPairing(); };
@@ -350,6 +420,8 @@ function paint() {
   if (pc) pc.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); S.pairCode = ''; paint(); };
   fit();
 }
+/* View changes crossfade instead of cutting */
+function swap() { if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(paint); else paint(); }
 
 /* ---------- pairing: show private events without Google sign-in ---------- */
 let pairUnsub = null;
@@ -372,24 +444,41 @@ async function startPairing() {
   }
 }
 
-/* ---------- family photos when nobody's using the screen ---------- */
-// After 5 minutes without a tap: one minute of photos out of every five (not at night), with the clock and what's next.
-// Photos are added in the app under Settings → Kitchen display. Tap to go back.
-let lastTouch = Date.now(), photoAt = 0;
+/* ---------- family photos when nobody's using the screen (like a photo frame) ---------- */
+// After 5 minutes without a tap (not at night): photos fill the screen, one every 15 seconds with a slow drift,
+// over a blurred copy so there are no black bars. The clock, weather and what's next stay in the corner. Tap to go back.
+// Photos are added in the app under Settings → Kitchen display.
+let lastTouch = Date.now(), photoAt = 0, slideAt = 0;
 document.addEventListener('pointerdown', () => { lastTouch = Date.now(); }, true);
 function slideshow() {
-  const el = $('#photos');
-  const on = S.photos.length && Date.now() - lastTouch > 5 * 60e3 && !isNight(utcToWall(new Date())) && Math.floor(Date.now() / 60e3) % 5 === 0;
+  const el = $('#photos'), nowWall = utcToWall(new Date());
+  const on = S.photos.length && Date.now() - lastTouch > 5 * 60e3 && !isNight(nowWall) && !S.pairCode;
   if (!on) { if (!el.hidden) { el.hidden = true; el.innerHTML = ''; } return; }
-  const p = S.photos[photoAt++ % S.photos.length], t = fmtTime(utcToWall(new Date()));
-  el.innerHTML = `<img src="${p.data}" alt=""><div class="pinfo"><div class="clock">${t.hm}<small>${t.ap}</small></div>${S.nextText ? `<div class="pnext">Next: ${esc(S.nextText)}</div>` : ''}</div>`;
-  el.hidden = false;
+  const t = fmtTime(nowWall), w = (S.wx || []).find((x) => x.day === nowWall.slice(0, 10));
+  const [, icon] = w ? WX_CODES.find(([cs]) => cs.includes(w.code)) || [0, ''] : [0, ''];
+  const info = `<div class="clock">${t.hm}<small>${t.ap}</small></div><div class="pdate">${WEEKDAYS[dow(nowWall.slice(0, 10))]}, ${md(nowWall.slice(0, 10))}${w ? ` · ${icon} ${w.hi}°` : ''}</div>${S.nextText ? `<div class="pnext">Next: ${esc(S.nextText)}</div>` : ''}`;
+  if (el.hidden) { el.innerHTML = '<div class="pinfo"></div>'; el.hidden = false; slideAt = 0; }
+  el.querySelector('.pinfo').innerHTML = info;
+  if (Date.now() - slideAt < 14e3) return;
+  slideAt = Date.now();
+  const p = S.photos[photoAt++ % S.photos.length];
+  const slide = document.createElement('div');
+  slide.className = 'slide ' + (photoAt % 2 ? 'zin' : 'zout');
+  slide.innerHTML = `<img class="pbg" src="${p.data}" alt=""><img class="pfg" src="${p.data}" alt="">`;
+  el.insertBefore(slide, el.querySelector('.pinfo'));
+  const old = [...el.querySelectorAll('.slide')].slice(0, -1);
+  setTimeout(() => old.forEach((o) => o.remove()), 1600);
 }
 $('#photos').onclick = (ev) => { ev.stopPropagation(); lastTouch = Date.now(); slideshow(); };
-setInterval(slideshow, 12e3);
+setInterval(slideshow, 5e3);
 
 /** Trim what doesn't fit instead of scrolling — nobody scrolls a kitchen screen. */
 function fit() {
+  document.querySelectorAll('.wlist').forEach((l) => {
+    let hidden = 0;
+    while (l.scrollHeight > l.clientHeight + 1 && l.children.length > 1) { l.lastElementChild.remove(); hidden++; }
+    if (hidden) { l.lastElementChild?.remove(); l.insertAdjacentHTML('beforeend', `<div class="wmore">+${hidden + 1} more</div>`); }
+  });
   const today = $('#today'), up = $('#upcoming');
   if (today && today.scrollHeight > today.clientHeight) {
     today.classList.add('dense'); // smaller cards first, then drop finished events, then the latest ones

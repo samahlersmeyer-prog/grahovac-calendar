@@ -4,7 +4,7 @@ import { parseScheduleText, parseBracket, needsWeekend } from './lib/schedule-te
 import { todayWall, addDays, addMinutes, diffMinutes, dow, validDate, utcToWall, pad } from './lib/tz.js?v=48';
 import { classifyMail, scoreRow, mergeRows, splitSentences, groupRows, KEEP_SCORE, CHECK_SCORE, EVENT, TICKETS } from './lib/mail-filter.js?v=48';
 import { initCloud } from './lib/cloud.js?v=49';
-import { CHORE_LIB, choreIcon, choresFor, setChoreDay, DAY_SHORT, DAY_LONG, itemDone, dueOn, repeatLabel as choreRepeat, MORNING_LIB, MORNING_DAYS, autoMode, doneOnDate, tickItem, starsThisWeek } from './lib/chores.js?v=48';
+import { CHORE_LIB, choreIcon, choresFor, setChoreDay, DAY_SHORT, DAY_LONG, itemDone, dueOn, repeatLabel as choreRepeat, MORNING_LIB, MORNING_DAYS, autoMode, doneOnDate, tickItem, starsThisWeek } from './lib/chores.js?v=49';
 import { REPEATS, occurrences, countdowns, mergeFeeds, KINDS, kindOf, KIDS, calKid as calKidOf, titleKid as titleKidOf, forKid as forKidOf, kidColor as kidColorOf } from './lib/events.js?v=48';
 import { ICON } from './lib/icons.js?v=48';
 import { leaveBy, weatherFor, isOutdoor } from './lib/trip.js?v=48';
@@ -233,7 +233,7 @@ async function start() {
   const spaceReady = new Promise((res) => {
     unsubs.push(cloud.watchSpace(S.space, (d, fromCache) => {
       if (!d) { if (fromCache) return; res(false); return; }
-      Object.assign(S.cal, { title: d.title, calendars: d.calendars || [], editors: d.editors || [], familyCode: d.familyCode, codeSet: d.codeSet, choreLib: d.choreLib, home: d.home, kids: d.kids, owner: d.owner });
+      Object.assign(S.cal, { title: d.title, calendars: d.calendars || [], editors: d.editors || [], familyCode: d.familyCode, codeSet: d.codeSet, choreLib: d.choreLib, home: d.home, kids: d.kids, owner: d.owner, rewards: d.rewards });
       res(true); if (!first) paint();
       if (S.listsOpen && S.listTab === 'board') drawLists();
     }, () => res(false)));
@@ -2402,6 +2402,11 @@ function openSettings() {
     <p class="help">First names, commas between. Each kid gets a color, a button at the top and a row on the chore chart.</p>
     <div class="two"><input class="in" id="kidsSet" value="${esc(kidsList().join(', '))}" autocapitalize="words" placeholder="e.g. Ava, Jack, Leo"><button class="btn" id="saveKids">Save</button></div>
 
+    <h4>Weekly rewards</h4>
+    <p class="help">Kids earn a ⭐ for every chore or morning step they check off. Set how many stars earn a reward this week. The kitchen display shows their progress and celebrates when they get there. Stars start over each Sunday.</p>
+    <div id="rewardRows">${kidsList().map((k) => { const r = (S.cal.rewards || {})[k] || {}; return `<div class="rwrow"><b>${esc(k)}</b><input class="in" data-rgoal="${esc(k)}" type="number" inputmode="numeric" min="0" max="200" value="${esc(r.goal || '')}" placeholder="⭐" aria-label="Stars for ${esc(k)}"><input class="in" data-rprize="${esc(k)}" value="${esc(r.prize || '')}" maxlength="40" placeholder="e.g. Pick the movie" aria-label="Reward for ${esc(k)}" enterkeyhint="done"></div>`; }).join('') || '<p class="help">Add kids above first.</p>'}</div>
+    ${kidsList().length ? '<div class="actions"><button class="btn" id="saveRewards">Save rewards</button></div>' : ''}
+
     <h4>Kitchen display</h4>
     <p class="help">A big always-on view for the Echo Show (or any tablet). On the Echo say <b>“Alexa, open Silk Browser”</b>, go to <b>${esc(location.host + location.pathname.replace(/[^/]*$/, ''))}tv</b> and enter the family code. Tap the screen once to go full screen.</p>
     <p class="help">To show private events on it too, tap the 🔒 line at the bottom of its screen, then type the code it shows here:</p>
@@ -2410,7 +2415,7 @@ function openSettings() {
     <label class="f">Home address <span class="muted">(for “Leave by” times on the display)</span></label>
     <div class="two"><input class="in" id="homeAddr" value="${esc(S.cal.home || '')}" placeholder="Street, Fort Wayne, IN" autocomplete="street-address"><button class="btn" id="saveHome">Save</button></div>
     <label class="f">Photos</label>
-    <p class="help">When nobody has tapped the display for 5 minutes, it shows these for one minute out of every five (not at night), with the clock and what’s next. Only editors and paired displays (the 🔒 code above) can see them.</p>
+    <p class="help">When nobody has tapped the display for 5 minutes, it turns into a photo frame (not at night), with the clock, weather and what’s next. Tap it to go back. Only editors and paired displays (the 🔒 code above) can see them.</p>
     <div id="photoGrid" class="photogrid"></div>
     <div class="actions"><label class="btn"><input type="file" id="photoAdd" accept="image/*" multiple hidden>📷 Add photos</label></div>
 
@@ -2464,6 +2469,17 @@ function openSettings() {
       catch (e) { return toast(/permission/i.test(e.code + e.message) ? 'Photos need the new database rules — see the README.' : e.message, 6000); }
     }
     toast(files.length > 1 ? `${files.length} photos added` : 'Photo added');
+  };
+  if ($('#saveRewards')) $('#saveRewards').onclick = async () => {
+    const rewards = {};
+    for (const k of kidsList()) {
+      const goal = Math.max(0, Math.min(200, Math.round(+$(`[data-rgoal="${CSS.escape(k)}"]`).value || 0)));
+      const prize = $(`[data-rprize="${CSS.escape(k)}"]`).value.trim().slice(0, 40);
+      if (goal) rewards[k] = { goal, prize };
+    }
+    const b = $('#saveRewards'); b.disabled = true;
+    try { await cloud.updateSpace(S.space, { rewards }); S.cal.rewards = rewards; b.textContent = 'Saved ✓'; b.classList.add('pop'); setTimeout(() => { b.textContent = 'Save rewards'; b.classList.remove('pop'); b.disabled = false; }, 1500); }
+    catch (e) { b.disabled = false; toast('Couldn’t save: ' + e.message, 5000); }
   };
   $('#saveKids').onclick = async () => {
     const kids = parseKids($('#kidsSet').value);
