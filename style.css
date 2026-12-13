@@ -399,3 +399,36 @@ html, body { overflow-x: hidden; }
 .ph { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--soft); }
 .ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ph button { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; border: 0; }
+
+/* ---- Feel: press feedback, sign-in, sheet motion ---- */
+:root { --dur-tap: 120ms; --dur-micro: 180ms; --dur-move: 300ms; --ease-out: cubic-bezier(.2,.8,.2,1); --ease-spring: cubic-bezier(.34,1.56,.64,1); }
+button, .btn, summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.btn { transition: transform var(--dur-tap) var(--ease-out), opacity var(--dur-tap); }
+.btn:active:not(:disabled) { transform: scale(.96); }
+.btn.big { min-height: 48px; }
+.btn.gbtn { display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+.gbtn .gmark { width: 20px; height: 20px; flex: none; }
+.gbtn.busy .gmark { animation: gspin 900ms linear infinite; }
+@keyframes gspin { to { transform: rotate(360deg); } }
+.divider { display: flex; align-items: center; gap: 10px; margin: 24px 0 12px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.pwmore { margin-top: 14px; }
+.pwmore summary { list-style: none; cursor: pointer; text-align: center; color: var(--accent); font-weight: 600; font-size: 15px; padding: 12px 0; min-height: 44px; }
+.pwmore summary::-webkit-details-marker { display: none; }
+.pwmore[open] summary { color: var(--muted); }
+.shake { animation: shake 320ms var(--ease-out); }
+@keyframes shake { 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .modal:not(.hidden) { animation: fadein var(--dur-move) var(--ease-out); }
+  .modal:not(.hidden) .sheet { animation: sheetup var(--dur-move) var(--ease-out); }
+  .pwmore[open] form { animation: fadein var(--dur-micro) var(--ease-out); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal:not(.hidden) { animation: fadein 150ms linear; }
+  .btn:active:not(:disabled) { transform: none; opacity: .7; }
+  .shake { animation: none; outline: 2px solid var(--accent); }
+  .gbtn.busy .gmark { animation: none; opacity: .5; }
+}
+@keyframes fadein { from { opacity: 0; } }
+@keyframes sheetup { from { transform: translateY(40px); opacity: 0; } }
+@media (min-width: 640px) { @media (prefers-reduced-motion: no-preference) { .modal:not(.hidden) .sheet { animation-name: fadein; } } }
